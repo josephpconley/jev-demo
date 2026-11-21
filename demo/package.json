@@ -1,0 +1,13 @@
+{
+  "name": "jev-intro-demo",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "web": "node web.ts",
+    "present": "node present.ts",
+    "hat": "node hat.ts",
+    "grade": "node grader.ts",
+    "grade:all": "node grader.ts samples/strong.txt samples/mixed.txt samples/weak.txt samples/injection.txt"
+  }
+}

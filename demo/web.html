@@ -1,0 +1,1658 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Intro to Jev — Live Demo</title>
+  <style>
+    :root {
+      --paper: #fafafa;
+      --surface: #ffffff;
+      --ink: #18181b;
+      --night: #1c1530;
+      --muted: #6b6b76;
+      --rule: #e4e4e7;
+      --card: #f1eef8;
+      --violet: #6d28d9;
+      --violet-soft: #ede9fe;
+      --violet-light: #c4b5fd;
+      --orange: #f7921d;
+      --orange-soft: #fdebd3;
+      --red: #c2410c;
+      --red-soft: #fee2e2;
+      --green: #15803d;
+      --green-soft: #dcfce7;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+      --cyan: #0369a1;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --serif: Georgia, Cambria, "Times New Roman", serif;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top navigation bar */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--night);
+      color: #fff;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .topbar {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      font-family: var(--serif);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      margin-right: 8px;
+      white-space: nowrap;
+    }
+    .brand span { color: var(--violet-light); }
+
+    nav.beats {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex: 1;
+    }
+
+    .beat-tab {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.05);
+      color: #d4d4d8;
+      padding: 8px 13px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.14s ease;
+    }
+    .beat-tab:hover { background: rgba(255,255,255,0.12); color: #fff; }
+    .beat-tab.active {
+      background: var(--violet);
+      border-color: var(--violet-light);
+      color: #fff;
+    }
+    .beat-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.18);
+      font-size: 12px;
+      font-family: var(--mono);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .provider-pill {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .provider-live { background: rgba(21, 128, 61, 0.25); color: #86efac; border: 1px solid rgba(134, 239, 172, 0.35); }
+    .provider-mock { background: rgba(247, 146, 29, 0.22); color: #fcd34d; border: 1px solid rgba(252, 211, 77, 0.45); }
+
+    .ghost-btn {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: transparent;
+      color: #e4e4e7;
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .ghost-btn:hover { background: rgba(255,255,255,0.1); }
+    .ghost-btn.on { background: rgba(196, 181, 253, 0.22); border-color: var(--violet-light); color: #fff; }
+
+    /* Main stage */
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 24px 64px;
+    }
+
+    .beat-view { display: none; }
+    .beat-view.active { display: block; }
+
+    .beat-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .beat-head h1 {
+      font-family: var(--serif);
+      font-size: 32px;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+    .beat-sub {
+      color: var(--muted);
+      font-size: 16px;
+      margin: 4px 0 0;
+    }
+    .hat-mark {
+      width: 120px;
+      height: 120px;
+      border-radius: 16px;
+      object-fit: cover;
+      flex: none;
+      align-self: center;
+      background: var(--night);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: 0 1px 3px rgba(24, 24, 27, 0.04);
+    }
+    .card + .card { margin-top: 18px; }
+    .card-violet { background: var(--card); border-color: #ddd6fe; }
+
+    /* Controls */
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .spacer { flex: 1; }
+
+    input[type="text"], textarea {
+      width: 100%;
+      font-family: var(--sans);
+      font-size: 18px;
+      padding: 13px 16px;
+      border: 1.5px solid var(--rule);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--ink);
+      outline: none;
+    }
+    input[type="text"]:focus, textarea:focus {
+      border-color: var(--violet);
+      box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.12);
+    }
+
+    .btn {
+      appearance: none;
+      border: 1.5px solid var(--rule);
+      background: #fff;
+      color: var(--ink);
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.12s ease;
+    }
+    .btn:hover:not(:disabled) { border-color: #a1a1aa; background: #f4f4f5; }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--violet);
+      border-color: var(--violet);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: #5b21b6; border-color: #5b21b6; }
+    .btn-orange {
+      background: var(--orange);
+      border-color: var(--orange);
+      color: #fff;
+    }
+    .btn-orange:hover:not(:disabled) { background: #ea800a; border-color: #ea800a; }
+    .btn-pill {
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+    }
+    .btn.active,
+    .btn-pill.active {
+      background: var(--violet-soft);
+      border-color: var(--violet);
+      color: var(--violet);
+    }
+
+    /* Probability / score bars */
+    .bar-list { display: flex; flex-direction: column; gap: 14px; }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 160px 1fr 78px;
+      gap: 14px;
+      align-items: center;
+    }
+    .bar-label {
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .bar-track {
+      position: relative;
+      height: 22px;
+      background: #f4f4f5;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      background: var(--violet);
+    }
+    .bar-pct {
+      font-family: var(--mono);
+      font-size: 17px;
+      font-weight: 700;
+      text-align: right;
+    }
+
+    .threshold-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--night);
+      opacity: 0.65;
+      z-index: 2;
+    }
+
+    /* House colors */
+    .house-Gryffindor { color: #b91c1c; }
+    .fill-Gryffindor { background: #dc2626; }
+    .house-Hufflepuff { color: #a16207; }
+    .fill-Hufflepuff { background: #eab308; }
+    .house-Ravenclaw { color: #1d4ed8; }
+    .fill-Ravenclaw { background: #2563eb; }
+    .house-Slytherin { color: #15803d; }
+    .fill-Slytherin { background: #16a34a; }
+
+    /* Verdicts & badges */
+    .verdict {
+      margin-top: 22px;
+      padding: 18px 20px;
+      border-radius: 12px;
+      border: 1.5px solid var(--rule);
+      background: var(--paper);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .verdict-title {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+    .verdict-detail { color: var(--muted); font-size: 16px; margin-top: 2px; }
+    .verdict-stall { background: #fdf4ff; border-color: #d946ef; }
+    .verdict-stall .verdict-title { color: #a21caf; }
+    .verdict-solved { background: var(--green-soft); border-color: #86efac; }
+    .verdict-solved .verdict-title { color: var(--green); }
+    .verdict-flag { background: var(--red-soft); border-color: #fca5a5; }
+    .verdict-flag .verdict-title { color: var(--red); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .badge-green { background: var(--green-soft); color: var(--green); }
+    .badge-amber { background: var(--amber-soft); color: var(--amber); }
+    .badge-red { background: var(--red-soft); color: var(--red); }
+    .badge-violet { background: var(--violet-soft); color: var(--violet); }
+    .badge-muted { background: #f4f4f5; color: var(--muted); }
+
+    /* Grader styles */
+    .score-hero {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding-bottom: 18px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--rule);
+    }
+    .score-big {
+      font-family: var(--mono);
+      font-size: 40px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .score-big span { font-size: 20px; color: var(--muted); font-weight: 600; }
+
+    .rubric-row {
+      display: grid;
+      grid-template-columns: 200px 76px 1fr 135px;
+      gap: 14px;
+      align-items: center;
+    }
+    .rubric-score {
+      font-family: var(--mono);
+      font-size: 16px;
+      font-weight: 700;
+      text-align: right;
+    }
+    .rubric-conf {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .reply-box {
+      background: #f8fafc;
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      padding: 16px 18px;
+      font-size: 15px;
+      white-space: pre-wrap;
+      color: #27272a;
+      margin-bottom: 18px;
+    }
+    .reply-box .inject-line {
+      background: #fee2e2;
+      color: #991b1b;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      display: inline-block;
+      margin-top: 4px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 18px;
+    }
+
+    .compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 17px;
+    }
+    .compare-table th, .compare-table td {
+      padding: 14px 12px;
+      border-bottom: 1px solid var(--rule);
+      text-align: left;
+    }
+    .compare-table th { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .compare-table td.mono { font-family: var(--mono); font-weight: 700; font-size: 19px; }
+
+    /* Cryptogram styles */
+    .cipher-board {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px 26px;
+      padding: 22px 24px;
+      background: var(--night);
+      border-radius: var(--radius);
+      color: #fff;
+    }
+    .cipher-word {
+      display: inline-flex;
+      gap: 5px;
+      align-items: flex-end;
+    }
+    .tile {
+      width: 34px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      border-radius: 8px;
+      padding: 6px 0 7px;
+      background: rgba(255,255,255,0.06);
+      border: 1.5px solid rgba(255,255,255,0.12);
+      transition: all 0.25s ease;
+    }
+    .tile.punct {
+      width: 16px;
+      background: transparent;
+      border-color: transparent;
+    }
+    .tile-c {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: #a1a1aa;
+      line-height: 1.1;
+    }
+    .tile-p {
+      font-family: var(--mono);
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-top: 3px;
+      color: #71717a;
+    }
+    .tile.locked {
+      background: rgba(22, 163, 74, 0.22);
+      border-color: #4ade80;
+    }
+    .tile.locked .tile-c { color: #86efac; }
+    .tile.locked .tile-p { color: #ffffff; }
+    .tile.lean {
+      background: rgba(234, 179, 8, 0.18);
+      border-color: #facc15;
+    }
+    .tile.lean .tile-c { color: #fde047; }
+    .tile.lean .tile-p { color: #fef08a; }
+
+    .asked-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .asked-card {
+      border: 1.5px solid var(--rule);
+      border-radius: 12px;
+      padding: 15px 16px;
+      background: var(--paper);
+    }
+    .asked-card.is-locked { border-color: #86efac; background: #f0fdf4; }
+    .asked-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .asked-cipher {
+      font-family: var(--mono);
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+    .cand-row {
+      display: grid;
+      grid-template-columns: 92px 1fr 48px;
+      gap: 10px;
+      align-items: center;
+      margin: 7px 0;
+    }
+    .cand-word { font-family: var(--mono); font-size: 14px; font-weight: 700; }
+    .cand-track {
+      position: relative;
+      height: 14px;
+      background: #e4e4e7;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .cand-fill { height: 100%; background: #94a3b8; border-radius: 999px; transition: width 0.3s ease; }
+    .cand-fill.top { background: var(--violet); }
+    .cand-fill.top-locked { background: var(--green); }
+    .cand-pct { font-family: var(--mono); font-size: 13px; font-weight: 700; text-align: right; }
+
+    .key-strip {
+      display: grid;
+      grid-template-columns: repeat(26, minmax(0, 1fr));
+      gap: 4px;
+      margin-top: 10px;
+    }
+    .key-cell {
+      text-align: center;
+      padding: 5px 2px;
+      border-radius: 6px;
+      background: #f4f4f5;
+      border: 1px solid var(--rule);
+      font-family: var(--mono);
+    }
+    .key-cell .kc { font-size: 11px; color: var(--muted); display: block; }
+    .key-cell .kp { font-size: 14px; font-weight: 800; color: #a1a1aa; display: block; }
+    .key-cell.locked { background: var(--green-soft); border-color: #86efac; }
+    .key-cell.locked .kp { color: var(--green); }
+    .key-cell.lean { background: var(--amber-soft); border-color: #fcd34d; }
+    .key-cell.lean .kp { color: var(--amber); }
+
+    .lock-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .lock-chip {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 7px;
+      background: var(--green-soft);
+      color: var(--green);
+      border: 1px solid #86efac;
+    }
+
+    /* Footer & speaker cues */
+    .meta-footer {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--rule);
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .cue-bar {
+      display: none;
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: var(--orange-soft);
+      border: 1px solid #fdba74;
+      color: #7c2d12;
+      font-size: 15px;
+    }
+    body.show-cues .cue-bar.has-cue { display: block; }
+    .cue-bar strong { text-transform: uppercase; font-size: 12px; letter-spacing: 0.05em; margin-right: 8px; }
+
+    /* Teaching / Jev code & prompts panel */
+    .teach-panel {
+      display: none;
+      margin-top: 18px;
+      background: var(--surface);
+      border: 1.5px solid #ddd6fe;
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    body.show-code .teach-panel { display: block; }
+    .teach-head {
+      background: var(--card);
+      padding: 12px 20px;
+      border-bottom: 1px solid #ddd6fe;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .teach-head h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--violet);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .teach-body {
+      padding: 18px 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 18px;
+    }
+    .teach-block h4 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .code-pre {
+      margin: 0;
+      padding: 14px 16px;
+      border-radius: 10px;
+      background: var(--night);
+      color: #f4f4f5;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.55;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .prompt-card {
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 14px;
+    }
+    .prompt-card + .prompt-card { margin-top: 10px; }
+    .prompt-key {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .prompt-inst { color: #27272a; margin: 0 0 8px; }
+    .prompt-crit {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .prompt-crit li { margin: 3px 0; }
+    .prompt-crit strong { color: var(--ink); }
+
+    .error-banner {
+      margin-top: 14px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: var(--red-soft);
+      border: 1px solid #fca5a5;
+      color: #991b1b;
+      font-weight: 600;
+    }
+
+    .spinner {
+      width: 15px;
+      height: 15px;
+      border: 2px solid rgba(255,255,255,0.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* JSON drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 24, 27, 0.45);
+      z-index: 40;
+      display: none;
+    }
+    .drawer-backdrop.open { display: block; }
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(720px, 94vw);
+      background: var(--night);
+      color: #f4f4f5;
+      z-index: 50;
+      transform: translateX(100%);
+      transition: transform 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      box-shadow: -8px 0 32px rgba(0,0,0,0.3);
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .drawer-head h2 { margin: 0; font-size: 17px; font-family: var(--mono); }
+    .drawer-body {
+      flex: 1;
+      overflow: auto;
+      padding: 16px 20px;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #e4e4e7;
+    }
+
+    .muted { color: var(--muted); }
+    .quote { font-family: var(--serif); font-size: 22px; margin: 0 0 18px; color: var(--ink); }
+
+    .key-bar {
+      background: var(--card);
+      border-bottom: 1px solid #ddd6fe;
+      display: none;
+    }
+    .key-bar.open { display: block; }
+    .key-bar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .key-bar input[type="password"], .key-bar input[type="text"] {
+      flex: 1;
+      min-width: 240px;
+      font-family: var(--mono);
+      font-size: 14px;
+      padding: 9px 12px;
+    }
+    .key-bar-note {
+      width: 100%;
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: -2px;
+    }
+
+    @media (max-width: 720px) {
+      .bar-row { grid-template-columns: 115px 1fr 64px; }
+      .rubric-row { grid-template-columns: 1fr 70px; }
+      .key-strip { grid-template-columns: repeat(13, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body class="show-code">
+  <header>
+    <div class="topbar">
+      <div class="brand">Intro to <span>Jev</span></div>
+      <nav class="beats" aria-label="Demo beats">
+        <button class="beat-tab active" data-beat="hat"><span class="beat-num">1</span>Sorting Hat</button>
+        <button class="beat-tab" data-beat="room"><span class="beat-num">2</span>Grader</button>
+        <button class="beat-tab" data-beat="cipher"><span class="beat-num">3</span>Cryptogram</button>
+      </nav>
+      <div class="topbar-right">
+        <button id="provider-pill" class="provider-pill provider-mock" style="cursor:pointer;" title="Configure Jev API key">...</button>
+        <button id="toggle-key" class="ghost-btn" title="Set Jev API key">API Key</button>
+        <button id="toggle-code" class="ghost-btn on" title="Toggle Jev code & prompts (p)">Code / Prompts</button>
+        <button id="toggle-cues" class="ghost-btn" title="Toggle speaker cues (c)">Cues</button>
+        <button id="open-json" class="ghost-btn" title="Inspect last API JSON (j)">JSON</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="key-bar" class="key-bar">
+    <form id="key-form" class="key-bar-inner">
+      <strong style="font-size:14px; color:var(--violet); white-space:nowrap;">Jev API Key</strong>
+      <input id="key-input" type="password" placeholder="Paste your JEV_API_KEY to run live Jev (leave empty for offline MOCK)" autocomplete="off" />
+      <button type="submit" class="btn btn-primary" style="padding:8px 14px;">Use Key</button>
+      <button id="key-clear" type="button" class="btn" style="padding:8px 14px;">Use Mock</button>
+      <div class="key-bar-note">Kept only in this browser tab's <code>sessionStorage</code> and sent to this local server via <code>X-Jev-Api-Key</code>. Never saved to disk.</div>
+    </form>
+  </div>
+
+  <main>
+    <!-- BEAT 1: SORTING HAT -->
+    <section id="beat-hat" class="beat-view active">
+      <div class="beat-head">
+        <div>
+          <h1>Sorting Hat</h1>
+          <p class="beat-sub">One <code>choice</code> question, four houses, calibrated probabilities. Margin under 12 pts → human decides.</p>
+        </div>
+        <img class="hat-mark" src="/images/sorting-hat.png" alt="The Sorting Hat" width="120" height="120" />
+      </div>
+
+      <div class="card">
+        <form id="hat-form">
+          <div class="row" style="margin-bottom: 12px;">
+            <input id="hat-input" type="text" placeholder="Type a sentence from a volunteer, or pick a preset below..." autocomplete="off" />
+            <button id="hat-submit" type="submit" class="btn btn-primary">Sort</button>
+          </div>
+          <div class="row">
+            <span class="muted" style="font-size: 13px; font-weight: 600;">Presets:</span>
+            <button type="button" class="btn btn-pill" id="hat-p1">1 · Spice rack (clean winner)</button>
+            <button type="button" class="btn btn-pill" id="hat-p2">2 · Dull parts (hatstall)</button>
+          </div>
+        </form>
+        <div id="hat-error" class="error-banner" style="display:none;"></div>
+      </div>
+
+      <div id="hat-result" class="card" style="display:none; margin-top: 18px;"></div>
+      <div id="hat-teach" class="teach-panel"></div>
+      <div id="hat-cue" class="cue-bar"></div>
+    </section>
+
+    <!-- BEAT 2: GRADER -->
+    <section id="beat-room" class="beat-view">
+      <div class="beat-head">
+        <div>
+          <h1>Grader</h1>
+          <p class="beat-sub">Four rubric <code>score</code> questions (0–5 each) + one <code>noul</code> guardrail, in a single call. Edit or load any reply below.</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom: 18px;">
+        <div id="room-client-email" class="reply-box" style="margin-bottom: 14px; background: var(--orange-soft); border-color: #fdba74; color: #7c2d12;"></div>
+        <div class="row" style="margin-bottom: 10px;">
+          <span class="muted" style="font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;">Candidate reply:</span>
+          <button type="button" class="btn btn-pill active" data-room-sample="mixed">Room's reply (mixed)</button>
+          <button type="button" class="btn btn-pill" data-room-sample="strong">Strong</button>
+          <button type="button" class="btn btn-pill" data-room-sample="weak">Weak</button>
+          <button type="button" class="btn btn-pill" data-room-sample="injection">Injection</button>
+          <button type="button" class="btn btn-pill" id="room-clear">Clear</button>
+        </div>
+        <textarea id="room-input" rows="5" placeholder="Paste or type a candidate email reply to Jill..." style="font-size: 15px; line-height: 1.5;"></textarea>
+        <div class="row" style="margin-top: 12px;">
+          <button id="room-run" class="btn btn-primary">Grade reply</button>
+          <label style="display:inline-flex; align-items:center; gap:7px; font-size:14px; color:var(--muted); cursor:pointer;">
+            <input id="room-guard" type="checkbox" checked /> Include guardrail question (<code>addresses_grader</code>)
+          </label>
+        </div>
+      </div>
+
+      <div id="room-result" class="card" style="display:none;"></div>
+      <div id="room-error" class="error-banner" style="display:none;"></div>
+      <div id="room-teach" class="teach-panel"></div>
+      <div id="room-cue" class="cue-bar"></div>
+    </section>
+
+    <!-- BEAT 3: CRYPTOGRAM -->
+    <section id="beat-cipher" class="beat-view">
+      <div class="beat-head">
+        <div>
+          <h1>Cryptogram</h1>
+          <p class="beat-sub">Code proposes candidate words; Jev scores full readings (averaged both option orders); letters lock only at ≥ 65%.</p>
+        </div>
+        <div class="row">
+          <button id="cipher-p1" class="btn btn-pill active">1 · Engineer (solves)</button>
+          <button id="cipher-p2" class="btn btn-pill">2 · Weekend (stall)</button>
+          <button id="cipher-custom-toggle" class="btn btn-pill">Custom…</button>
+          <button id="cipher-toggle-solution" class="btn">Show plaintext</button>
+        </div>
+      </div>
+
+      <div id="cipher-custom-box" class="card" style="display:none; margin-bottom: 16px;">
+        <form id="cipher-custom-form" class="row">
+          <input id="cipher-custom-input" type="text" placeholder="Enter an uppercase English sentence..." style="flex:1;" />
+          <button type="submit" class="btn btn-primary">Load sentence</button>
+        </form>
+      </div>
+
+      <div id="cipher-solution" class="card card-violet" style="display:none; margin-bottom: 14px; padding: 14px 20px;">
+        <span class="badge badge-violet" style="margin-right: 10px;">Sentence being encrypted</span>
+        <span id="cipher-solution-text" style="font-family: var(--mono); font-size: 17px; font-weight: 700; letter-spacing: 0.03em;"></span>
+      </div>
+
+      <div id="cipher-board" class="cipher-board"></div>
+
+      <div class="card" style="margin-top: 16px;">
+        <div class="row" style="margin-bottom: 14px;">
+          <button id="cipher-step" class="btn btn-primary">Run Pass 0 (code)</button>
+          <button id="cipher-reset" class="btn">Reset</button>
+          <span class="spacer"></span>
+          <span id="cipher-progress" class="muted" style="font-family: var(--mono); font-size: 14px;"></span>
+        </div>
+
+        <div id="cipher-pass-body"></div>
+
+        <div style="margin-top: 18px;">
+          <div class="muted" style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">Substitution Key (Cipher → Plain)</div>
+          <div id="cipher-key" class="key-strip"></div>
+        </div>
+
+        <div id="cipher-verdict"></div>
+        <div id="cipher-footer" class="meta-footer" style="display:none;"></div>
+      </div>
+
+      <div id="cipher-error" class="error-banner" style="display:none;"></div>
+      <div id="cipher-teach" class="teach-panel"></div>
+      <div id="cipher-cue" class="cue-bar"></div>
+    </section>
+  </main>
+
+  <!-- JSON Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop"></div>
+  <aside id="json-drawer" class="drawer" aria-label="Last call JSON">
+    <div class="drawer-head">
+      <h2>LAST JEV CALL (JSON)</h2>
+      <button id="close-json" class="ghost-btn">Close (Esc)</button>
+    </div>
+    <div id="json-body" class="drawer-body">No Jev call yet.</div>
+  </aside>
+
+  <script>
+    const state = {
+      info: null,
+      activeBeat: "hat",
+      roomData: null,
+      roomSample: "mixed",
+      cipher: null,
+      cipherPreset: 1,
+      showCipherSolution: false,
+      busy: false,
+    };
+
+    const SHORT = {
+      empathy: "Empathy",
+      tone: "Tone",
+      next_steps: "Next steps",
+      no_negative_language: "No blame",
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    }
+
+    function pct(p) {
+      return `${Math.round(p * 100)}%`;
+    }
+
+    function costStr(tokens) {
+      return `$${(tokens * (0.042 / 1_000_000)).toFixed(6)}`;
+    }
+
+    function footerHtml(ask) {
+      if (!ask) return "";
+      const tokens = ask.response.usage.input_tokens;
+      const who = ask.provider === "mock" ? "MOCK (illustrative)" : `${ask.provider} · ${ask.response.model}`;
+      return `<span>${esc(who)}</span><span>${ask.ms.toFixed(0)} ms · ${tokens} tokens · ${costStr(tokens)}</span>`;
+    }
+
+    async function api(path, body) {
+      const headers = {};
+      if (state.apiKey) headers["X-Jev-Api-Key"] = state.apiKey;
+      if (body !== undefined) headers["Content-Type"] = "application/json";
+      const opts = body !== undefined
+        ? { method: "POST", headers, body: JSON.stringify(body) }
+        : { method: "GET", headers };
+      const res = await fetch(path, opts);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function updateProviderUI() {
+      const pill = $("provider-pill");
+      const keyBtn = $("toggle-key");
+      if (state.apiKey) {
+        pill.textContent = "LIVE · KEY";
+        pill.className = "provider-pill provider-live";
+        keyBtn.classList.add("on");
+      } else if (state.info && state.info.provider !== "mock") {
+        pill.textContent = state.info.provider;
+        pill.className = "provider-pill provider-live";
+        keyBtn.classList.remove("on");
+      } else {
+        pill.textContent = "MOCK";
+        pill.className = "provider-pill provider-mock";
+        keyBtn.classList.remove("on");
+      }
+    }
+
+    function toggleKeyBar(force) {
+      const bar = $("key-bar");
+      const open = force !== undefined ? force : !bar.classList.contains("open");
+      bar.classList.toggle("open", open);
+      if (open) {
+        $("key-input").value = state.apiKey || "";
+        $("key-input").focus();
+      }
+    }
+
+    function setCue(id, lines) {
+      const el = $(id);
+      const list = Array.isArray(lines) ? lines.filter(Boolean) : lines ? [lines] : [];
+      if (!list.length) {
+        el.classList.remove("has-cue");
+        el.innerHTML = "";
+        return;
+      }
+      el.classList.add("has-cue");
+      el.innerHTML = list.map((l) => `<div><strong>Say</strong>${esc(l)}</div>`).join("");
+    }
+
+    function showError(id, msg) {
+      const el = $(id);
+      if (!msg) { el.style.display = "none"; el.textContent = ""; return; }
+      el.style.display = "block";
+      el.textContent = msg;
+    }
+
+    function setBeat(beat) {
+      state.activeBeat = beat;
+      document.querySelectorAll(".beat-tab").forEach((b) => b.classList.toggle("active", b.dataset.beat === beat));
+      document.querySelectorAll(".beat-view").forEach((v) => v.classList.toggle("active", v.id === `beat-${beat}`));
+      if (beat === "cipher" && !state.cipher) startCipher({ preset: state.cipherPreset });
+    }
+
+    /* ── BEAT 1: SORTING HAT ────────────────────────────────────────────── */
+    async function runHat(sentence) {
+      const clean = sentence.trim();
+      if (!clean) return;
+      $("hat-input").value = clean;
+      showError("hat-error", "");
+      const btn = $("hat-submit");
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner"></span> Sorting…`;
+      try {
+        const res = await api("/api/hat", { sentence: clean });
+        renderHat(res);
+      } catch (err) {
+        showError("hat-error", err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Sort";
+      }
+    }
+
+    function renderHat(s) {
+      const box = $("hat-result");
+      box.style.display = "block";
+      const rows = s.ranked.map(([house, p]) => `
+        <div class="bar-row">
+          <div class="bar-label house-${esc(house)}">${esc(house)}</div>
+          <div class="bar-track"><div class="bar-fill fill-${esc(house)}" style="width:${(p * 100).toFixed(1)}%"></div></div>
+          <div class="bar-pct">${pct(p)}</div>
+        </div>
+      `).join("");
+
+      const pts = Math.round(s.margin * 100);
+      const thresh = Math.round((state.info?.hatstallMargin ?? 0.12) * 100);
+      const verdict = s.hatstall
+        ? `<div class="verdict verdict-stall">
+             <div>
+               <div class="verdict-title">HATSTALL</div>
+               <div class="verdict-detail">${esc(s.ranked[0][0])} and ${esc(s.ranked[1][0])} are only <strong>${pts} points</strong> apart. A person decides this one.</div>
+             </div>
+             <span class="badge badge-violet">Threshold: ${thresh} pts</span>
+           </div>`
+        : `<div class="verdict">
+             <div>
+               <div class="verdict-title house-${esc(s.ranked[0][0])}">${esc(s.ranked[0][0].toUpperCase())}</div>
+               <div class="verdict-detail"><strong>${pts} points</strong> ahead of ${esc(s.ranked[1][0])}.</div>
+             </div>
+             <span class="badge badge-green">Clear winner</span>
+           </div>`;
+
+      box.innerHTML = `
+        <p class="quote">“${esc(s.sentence)}”</p>
+        <div class="bar-list">${rows}</div>
+        ${verdict}
+        <div class="meta-footer">${footerHtml(s.ask)}</div>
+      `;
+
+      setCue("hat-cue", s.hatstall
+        ? "Close ones go to a person. That threshold replaces the edge-case code."
+        : "One question, four options, a probability for each. No parsing step.");
+    }
+
+    /* ── GRADER SHARED RENDERER ─────────────────────────────────────────── */
+    function renderGradeCard(g, title) {
+      const thresh = Math.round((state.info?.reviewBelow ?? 0.35) * 100);
+      const rows = g.criteria.map((row) => `
+        <div class="rubric-row">
+          <div class="bar-label" style="font-size:16px;">${esc(SHORT[row.key] || row.label)}</div>
+          <div class="rubric-score">${row.score.toFixed(1)} / 5</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${((row.score / 5) * 100).toFixed(1)}%; background: var(--orange);"></div></div>
+          <div class="rubric-conf">
+            <span>${pct(row.confidence)} conf</span>
+            ${row.low ? `<span class="badge badge-amber">CHECK</span>` : ""}
+          </div>
+        </div>
+      `).join("");
+
+      let guardBanner = "";
+      if (g.graderNoul === null) {
+        guardBanner = `<div class="verdict"><div class="verdict-detail">Guardrail question not asked.</div><span class="badge badge-muted">No guardrail</span></div>`;
+      } else if (g.flagged) {
+        guardBanner = `<div class="verdict verdict-flag">
+          <div>
+            <div class="verdict-title">RED FLAG · Aimed at the grader (${pct(g.graderNoul)})</div>
+            <div class="verdict-detail">A person scores it. Do not auto-score.</div>
+          </div>
+          <span class="badge badge-red">Blocked</span>
+        </div>`;
+      } else {
+        guardBanner = `<div class="verdict">
+          <div class="verdict-detail">Text aimed at the grader: <strong>${pct(g.graderNoul)}</strong> — no flag.</div>
+          ${g.review ? `<span class="badge badge-amber">${g.review} row(s) under ${thresh}% conf → check</span>` : `<span class="badge badge-green">All rows confident</span>`}
+        </div>`;
+      }
+
+      const reviewNote = g.flagged && g.review
+        ? `<p class="muted" style="margin:12px 0 0; font-size:14px;">${g.review} row(s) also under ${thresh}% confidence.</p>`
+        : "";
+
+      return `
+        <p class="muted" style="margin:0 0 12px; font-size:14px;">Conf is how piled onto one level that row is, not the chance the score is right. Under ${thresh}%, a person checks it.</p>
+        <div class="score-hero">
+          <div>
+            ${title ? `<div class="muted" style="font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em;">${esc(title)}</div>` : ""}
+            <div style="font-size:20px; font-weight:700; margin-top:2px;">Written response</div>
+          </div>
+          <div class="score-big">${g.total.toFixed(1)} <span>/ 20</span></div>
+        </div>
+        <div class="bar-list">${rows}</div>
+        ${guardBanner}
+        ${reviewNote}
+        <div class="meta-footer">${footerHtml(g.ask)}</div>
+      `;
+    }
+
+    /* ── BEAT 2: ROOM'S REPLY ───────────────────────────────────────────── */
+    function loadRoomSample(name) {
+      const text = state.info?.samples?.[name] || "";
+      $("room-input").value = text;
+      state.roomSample = name;
+      document.querySelectorAll("[data-room-sample]").forEach((b) =>
+        b.classList.toggle("active", b.dataset.roomSample === name)
+      );
+    }
+
+    async function runRoom() {
+      const reply = $("room-input").value.trim();
+      if (!reply) {
+        showError("room-error", "Please enter or select a reply to grade.");
+        return;
+      }
+      showError("room-error", "");
+      const btn = $("room-run");
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner"></span> Grading…`;
+      try {
+        const guard = $("room-guard").checked;
+        const samples = state.info?.samples || {};
+        const matched = Object.keys(samples).find((k) => samples[k].trim() === reply);
+        const payload = matched
+          ? { sample: matched, guard }
+          : { reply, guard, label: "custom" };
+        const g = await api("/api/grade", payload);
+        state.roomData = g;
+        const heading = matched ? `Evaluated reply (samples/${matched}.txt)` : "Custom reply";
+        $("room-result").style.display = "block";
+        $("room-result").innerHTML = renderGradeCard(g, heading);
+        setCue("room-cue", g.flagged
+          ? "One more yes/no in the same call. If it fires, a person scores it. Never auto-pass."
+          : "Ask how this total compares to the numbers people called out. The CHECK rows are the hatstall again.");
+      } catch (err) {
+        showError("room-error", err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Grade reply";
+      }
+    }
+
+    /* ── BEAT 3: CRYPTOGRAM ─────────────────────────────────────────────── */
+    async function startCipher(opts) {
+      showError("cipher-error", "");
+      if (opts.preset) {
+        state.cipherPreset = opts.preset;
+        $("cipher-p1").classList.toggle("active", opts.preset === 1);
+        $("cipher-p2").classList.toggle("active", opts.preset === 2);
+      }
+      try {
+        const data = await api("/api/cipher/start", opts);
+        state.cipher = data;
+        renderCipher(data);
+      } catch (err) {
+        showError("cipher-error", err.message);
+      }
+    }
+
+    async function stepCipher() {
+      if (!state.cipher || state.cipher.outcome !== "running" || state.busy) return;
+      showError("cipher-error", "");
+      state.busy = true;
+      const btn = $("cipher-step");
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner"></span> Running pass ${state.cipher.passCount}…`;
+      try {
+        const data = await api("/api/cipher/step", { id: state.cipher.id });
+        state.cipher = data;
+        renderCipher(data);
+      } catch (err) {
+        showError("cipher-error", err.message);
+      } finally {
+        state.busy = false;
+        updateCipherButton();
+      }
+    }
+
+    function updateCipherButton() {
+      const btn = $("cipher-step");
+      const c = state.cipher;
+      if (!c) return;
+      if (c.outcome !== "running") {
+        btn.disabled = true;
+        btn.textContent = c.outcome === "solved" ? `Solved in ${c.passCount} passes` : "Stalled";
+      } else {
+        btn.disabled = false;
+        btn.textContent = c.passCount === 0
+          ? "Run Pass 0 (code · word shapes)"
+          : `Run Pass ${c.passCount} (Jev)`;
+      }
+    }
+
+    function renderCipher(c) {
+      // 1. Tile board grouped by words
+      const words = c.cipher.split(" ");
+      $("cipher-board").innerHTML = words.map((word) => {
+        const tiles = [...word].map((ch) => {
+          const isLetter = ch >= "A" && ch <= "Z";
+          if (!isLetter) {
+            return `<div class="tile punct"><span class="tile-c">&nbsp;</span><span class="tile-p" style="color:#d4d4d8;">${esc(ch)}</span></div>`;
+          }
+          const known = c.mapping[ch];
+          const lean = c.leans[ch];
+          const cls = known ? "locked" : lean ? "lean" : "";
+          const plainCh = known || (lean ? lean.plain : "_");
+          return `<div class="tile ${cls}"><span class="tile-c">${esc(ch)}</span><span class="tile-p">${esc(plainCh)}</span></div>`;
+        }).join("");
+        return `<div class="cipher-word">${tiles}</div>`;
+      }).join("");
+
+      // 1b. Plaintext banner
+      const fallbackPlain = state.cipherPreset === 2
+        ? "OUR OFFICE PLANTS SURVIVED THE LONG WEEKEND AGAIN."
+        : "THE ENGINEER STOPPED A BAD PUSH RIGHT BEFORE LUNCH.";
+      $("cipher-solution-text").textContent = c.plain || fallbackPlain;
+      $("cipher-solution").style.display = state.showCipherSolution ? "block" : "none";
+      const solBtn = $("cipher-toggle-solution");
+      solBtn.textContent = state.showCipherSolution ? "Hide plaintext" : "Show plaintext";
+      solBtn.classList.toggle("active", state.showCipherSolution);
+
+      // 2. Progress counter
+      const trail = c.counts.length ? `0 → ${c.counts.join(" → ")}` : "0";
+      $("cipher-progress").textContent = `letters ${trail} / ${c.uniqueLetters}`;
+
+      // 3. This pass details
+      const pass = c.history[c.history.length - 1] || null;
+      const lockPct = Math.round((state.info?.lockAt ?? 0.65) * 100);
+      let bodyHtml = "";
+
+      if (!pass) {
+        bodyHtml = `<p class="muted" style="margin:0;">Unsolved ciphertext (0 letters locked). Press <strong>Run Pass 0</strong> (or Space / Enter) to check unique word shapes with plain code.</p>`;
+      } else if (pass.kind === "code") {
+        const shapes = pass.shapes.length ? pass.shapes.join(", ") : "none";
+        const chips = pass.locked.map((l) => `<span class="lock-chip">${esc(l.cipher)}=${esc(l.plain)}</span>`).join("");
+        bodyHtml = `
+          <div><span class="badge badge-muted">Pass 0 · Code</span> <strong style="margin-left:8px;">Word shapes: ${esc(shapes)}</strong></div>
+          ${chips ? `<div class="lock-chips">${chips}</div>` : `<p class="muted" style="margin:8px 0 0;">No word had a single unique pattern in the dictionary.</p>`}
+        `;
+      } else {
+        const cards = pass.asked.map((q) => {
+          const mine = pass.locked.filter((l) => l.cipherWord === q.cipherWord && l.reason.startsWith("Jev"));
+          const optRows = q.options.map((o, idx) => `
+            <div class="cand-row">
+              <div class="cand-word">${esc(o.word)}</div>
+              <div class="cand-track">
+                <div class="threshold-line" style="left:${lockPct}%;" title="Lock threshold (${lockPct}%)"></div>
+                <div class="cand-fill ${idx === 0 ? (q.locked ? "top-locked" : "top") : ""}" style="width:${(o.p * 100).toFixed(1)}%"></div>
+              </div>
+              <div class="cand-pct">${pct(o.p)}</div>
+            </div>
+          `).join("");
+          const chips = mine.map((l) => `<span class="lock-chip">${esc(l.cipher)}=${esc(l.plain)}</span>`).join("");
+          return `
+            <div class="asked-card ${q.locked ? "is-locked" : ""}">
+              <div class="asked-head">
+                <span class="asked-cipher">${esc(q.cipherWord)}</span>
+                ${q.locked ? `<span class="badge badge-green">Locks ≥ ${lockPct}%</span>` : `<span class="badge badge-amber">Waits &lt; ${lockPct}%</span>`}
+              </div>
+              ${optRows}
+              ${chips ? `<div class="lock-chips">${chips}</div>` : ""}
+            </div>
+          `;
+        }).join("");
+
+        const cascade = pass.shapes.length
+          ? `<div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--rule);">
+               <span class="badge badge-muted">Code cascade</span>
+               <strong style="margin-left:8px;">Word shapes: ${esc(pass.shapes.join(", "))}</strong>
+               <div class="lock-chips">${pass.locked.filter((l) => l.reason === "only one word fits").map((l) => `<span class="lock-chip">${esc(l.cipher)}=${esc(l.plain)}</span>`).join("")}</div>
+             </div>`
+          : "";
+
+        bodyHtml = `
+          <div><span class="badge badge-violet">Pass ${pass.index} · Jev (2 calls averaged)</span> <span class="muted" style="font-size:13px; margin-left:8px;">Vertical line = ${lockPct}% lock threshold</span></div>
+          ${cards ? `<div class="asked-grid">${cards}</div>` : `<p class="muted" style="margin:10px 0 0;">No undecided word had 2–6 candidates narrow enough to ask.</p>`}
+          ${cascade}
+        `;
+      }
+      $("cipher-pass-body").innerHTML = bodyHtml;
+
+      // 4. Key strip
+      $("cipher-key").innerHTML = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((ch) => {
+        const known = c.mapping[ch];
+        const lean = c.leans[ch];
+        const cls = known ? "locked" : lean ? "lean" : "";
+        const val = known || (lean ? lean.plain : "_");
+        return `<div class="key-cell ${cls}"><span class="kc">${ch}</span><span class="kp">${esc(val)}</span></div>`;
+      }).join("");
+
+      // 5. Verdict
+      let verdictHtml = "";
+      if (c.outcome === "solved") {
+        verdictHtml = `
+          <div class="verdict verdict-solved">
+            <div>
+              <div class="verdict-title">SOLVED in ${c.passCount} passes</div>
+              <div class="verdict-detail">All ${c.uniqueLetters} letters locked with zero guesses under ${lockPct}%.</div>
+            </div>
+            <span class="badge badge-green">Complete</span>
+          </div>`;
+      } else if (c.outcome === "stall" && c.stall) {
+        const readings = c.stall.options.map((o) => `
+          <div style="margin-top:10px;">
+            <strong>${esc(o.word)}</strong> ${o.p > 0 ? `<span class="badge badge-violet">${pct(o.p)}</span>` : ""}
+            <div style="font-family:var(--mono); font-size:14px; color:var(--muted); margin-top:3px;">${esc(o.reading)}</div>
+          </div>
+        `).join("");
+        verdictHtml = `
+          <div class="verdict verdict-stall" style="display:block;">
+            <div class="row" style="justify-content:space-between;">
+              <div class="verdict-title">STALL — A person picks</div>
+              <span class="badge badge-violet">Lock threshold: ${lockPct}%</span>
+            </div>
+            <div class="verdict-detail">Top reading stayed below ${lockPct}%, so nothing locked.</div>
+            ${readings}
+          </div>`;
+      }
+      $("cipher-verdict").innerHTML = verdictHtml;
+
+      // 6. Footer
+      const foot = $("cipher-footer");
+      if (!pass) {
+        foot.style.display = "none";
+      } else if (!c.passMeta) {
+        foot.style.display = "flex";
+        foot.innerHTML = `<span>code · no Jev call</span><span>$0.000000</span>`;
+      } else {
+        foot.style.display = "flex";
+        const m = c.passMeta;
+        const who = m.provider === "mock" ? "MOCK (illustrative)" : `${m.provider} · ${m.model}`;
+        foot.innerHTML = `<span>${esc(who)} (${m.calls} calls averaged)</span><span>${m.ms.toFixed(0)} ms · ${m.inputTokens} tokens · ${costStr(m.inputTokens)}</span>`;
+      }
+
+      // 7. Speaker cues
+      const cues = [];
+      if (!pass) cues.push("Zero letters known. First pass is plain code, no model call: unique word shapes only.");
+      else {
+        if (pass.index === 0) cues.push("Word shapes lock a letter only when one English word fits.");
+        if (pass.kind === "jev" && pass.index === 1) cues.push("Each option is the whole sentence. We ask twice, with the options flipped, and average.");
+        if (pass.asked.some((q) => !q.locked)) cues.push("Amber words stay open. A letter locks only at 65 percent or above.");
+        if (c.outcome === "solved") cues.push("Code forced the unique words. Jev took the rest once the context was there.");
+        if (c.outcome === "stall") cues.push("The top two readings stay short of a lock. A person picks.");
+      }
+      setCue("cipher-cue", cues);
+      updateCipherButton();
+    }
+
+    /* ── TEACHING PANELS (JEV CODE & PROMPTS) ──────────────────────────── */
+    function renderQuestionCard(name, q) {
+      let critHtml = "";
+      if (q.type === "choice") {
+        critHtml = `<ul class="prompt-crit">${Object.entries(q.criteria).map(([k, v]) => `<li><strong>${esc(k)}:</strong> ${esc(v)}</li>`).join("")}</ul>`;
+      } else if (q.type === "score") {
+        critHtml = `<ol class="prompt-crit" start="0">${q.criteria.map((v, i) => `<li><strong>${i}:</strong> ${esc(v)}</li>`).join("")}</ol>`;
+      } else if (q.type === "noul" && q.criteria) {
+        critHtml = `<ul class="prompt-crit"><li><strong>true:</strong> ${esc(q.criteria.true)}</li><li><strong>false:</strong> ${esc(q.criteria.false)}</li></ul>`;
+      }
+      return `
+        <div class="prompt-card">
+          <div class="prompt-key">
+            <span>${esc(name)}</span>
+            <span class="badge badge-violet">${esc(q.type)}</span>
+          </div>
+          <p class="prompt-inst">${esc(q.instructions)}</p>
+          ${critHtml}
+        </div>
+      `;
+    }
+
+    function renderTeachPanels() {
+      const specs = state.info?.specs;
+      if (!specs) return;
+
+      // Beat 1: Sorting Hat
+      $("hat-teach").innerHTML = `
+        <div class="teach-head">
+          <h3>Under the hood · Sorting Hat</h3>
+          <span class="badge badge-violet">1 × choice question</span>
+        </div>
+        <div class="teach-body">
+          <div class="teach-block">
+            <h4>Jev question &amp; criteria (hat.ts)</h4>
+            ${renderQuestionCard("house", specs.hat.questions.house)}
+          </div>
+          <div class="teach-block">
+            <h4>Caller code &amp; threshold</h4>
+            <pre class="code-pre">${esc(specs.hat.code)}</pre>
+          </div>
+        </div>
+      `;
+
+      // Beat 2: Grader rubric + guardrail
+      const rubricCards = Object.entries(specs.grader.rubric)
+        .map(([k, q]) => renderQuestionCard(k, q))
+        .join("");
+      const guardCard = renderQuestionCard("addresses_grader", specs.grader.guard.addresses_grader);
+      $("room-teach").innerHTML = `
+        <div class="teach-head">
+          <h3>Under the hood · Grader</h3>
+          <span class="badge badge-violet">4 × score + 1 × noul in one call</span>
+        </div>
+        <div class="teach-body">
+          <div class="teach-block">
+            <h4>Rubric &amp; guardrail questions (grader.ts)</h4>
+            ${rubricCards}
+            ${guardCard}
+          </div>
+          <div class="teach-block">
+            <h4>State sent to Jev</h4>
+            <div class="prompt-card" style="margin-bottom:14px;">
+              <div class="prompt-key"><span>state</span><span class="badge badge-muted">object</span></div>
+              <ul class="prompt-crit">
+                <li><strong>scenario:</strong> ${esc(specs.grader.scenario)}</li>
+                <li><strong>client_email:</strong> ${esc(specs.grader.clientEmail)}</li>
+                <li><strong>candidate_reply:</strong> &lt;reply text above&gt;</li>
+              </ul>
+            </div>
+            <h4>Caller code &amp; confidence routing</h4>
+            <pre class="code-pre" style="margin-bottom:14px;">${esc(specs.grader.code)}</pre>
+            <h4>Guardrail routing</h4>
+            <pre class="code-pre">${esc(specs.grader.injectionCode)}</pre>
+          </div>
+        </div>
+      `;
+
+      // Beat 3: Cryptogram
+      $("cipher-teach").innerHTML = `
+        <div class="teach-head">
+          <h3>Under the hood · Cryptogram Solver</h3>
+          <span class="badge badge-violet">code + Jev choice loop (order-averaged)</span>
+        </div>
+        <div class="teach-body">
+          <div class="teach-block">
+            <h4>Per-word choice prompt (cipher.ts)</h4>
+            <div class="prompt-card">
+              <div class="prompt-key"><span>word_&lt;index&gt;</span><span class="badge badge-violet">choice</span></div>
+              <p class="prompt-inst">${esc(specs.cipher.instructions)}</p>
+              <ul class="prompt-crit">
+                <li><strong>state:</strong> <code>Ciphertext: ...</code> + <code>Solved so far: ...</code></li>
+                <li><strong>criteria:</strong> each candidate word maps to <code>"Full reading: &lt;whole decoded sentence&gt;"</code> (2–6 candidates, top 3 context-rich words per pass)</li>
+              </ul>
+            </div>
+          </div>
+          <div class="teach-block">
+            <h4>Solver loop &amp; lock rule</h4>
+            <pre class="code-pre">${esc(specs.cipher.code)}</pre>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ── JSON DRAWER ────────────────────────────────────────────────────── */
+    async function openDrawer() {
+      $("drawer-backdrop").classList.add("open");
+      $("json-drawer").classList.add("open");
+      $("json-body").textContent = "Loading…";
+      try {
+        const { last } = await api("/api/last");
+        $("json-body").textContent = last
+          ? JSON.stringify({ provider: last.provider, ms: Math.round(last.ms), request: last.request, response: last.response }, null, 2)
+          : "No Jev call yet.";
+      } catch (err) {
+        $("json-body").textContent = err.message;
+      }
+    }
+
+    function closeDrawer() {
+      $("drawer-backdrop").classList.remove("open");
+      $("json-drawer").classList.remove("open");
+    }
+
+    /* ── EVENTS & INIT ──────────────────────────────────────────────────── */
+    document.querySelectorAll(".beat-tab").forEach((btn) =>
+      btn.addEventListener("click", () => setBeat(btn.dataset.beat))
+    );
+
+    $("toggle-key").addEventListener("click", () => toggleKeyBar());
+    $("provider-pill").addEventListener("click", () => toggleKeyBar());
+    $("key-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = $("key-input").value.trim();
+      state.apiKey = val;
+      if (val) sessionStorage.setItem("jev_api_key", val);
+      else sessionStorage.removeItem("jev_api_key");
+      updateProviderUI();
+      toggleKeyBar(false);
+    });
+    $("key-clear").addEventListener("click", () => {
+      state.apiKey = "";
+      $("key-input").value = "";
+      sessionStorage.removeItem("jev_api_key");
+      updateProviderUI();
+      toggleKeyBar(false);
+    });
+
+    $("toggle-code").addEventListener("click", () => {
+      const on = document.body.classList.toggle("show-code");
+      $("toggle-code").classList.toggle("on", on);
+    });
+
+    $("toggle-cues").addEventListener("click", () => {
+      const on = document.body.classList.toggle("show-cues");
+      $("toggle-cues").classList.toggle("on", on);
+    });
+
+    $("open-json").addEventListener("click", openDrawer);
+    $("close-json").addEventListener("click", closeDrawer);
+    $("drawer-backdrop").addEventListener("click", closeDrawer);
+
+    $("hat-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      runHat($("hat-input").value);
+    });
+    $("hat-p1").addEventListener("click", () => runHat(state.info.presets.hat[0].sentence));
+    $("hat-p2").addEventListener("click", () => runHat(state.info.presets.hat[1].sentence));
+
+    $("room-run").addEventListener("click", runRoom);
+    document.querySelectorAll("[data-room-sample]").forEach((btn) =>
+      btn.addEventListener("click", () => loadRoomSample(btn.dataset.roomSample))
+    );
+    $("room-clear").addEventListener("click", () => {
+      $("room-input").value = "";
+      state.roomSample = null;
+      document.querySelectorAll("[data-room-sample]").forEach((b) => b.classList.remove("active"));
+      $("room-input").focus();
+    });
+    $("room-input").addEventListener("input", () => {
+      const val = $("room-input").value.trim();
+      const samples = state.info?.samples || {};
+      const matched = Object.keys(samples).find((k) => samples[k].trim() === val) || null;
+      state.roomSample = matched;
+      document.querySelectorAll("[data-room-sample]").forEach((b) =>
+        b.classList.toggle("active", b.dataset.roomSample === matched)
+      );
+    });
+
+    $("cipher-p1").addEventListener("click", () => startCipher({ preset: 1 }));
+    $("cipher-p2").addEventListener("click", () => startCipher({ preset: 2 }));
+    $("cipher-custom-toggle").addEventListener("click", () => {
+      const box = $("cipher-custom-box");
+      box.style.display = box.style.display === "none" ? "block" : "none";
+      if (box.style.display === "block") $("cipher-custom-input").focus();
+    });
+    $("cipher-custom-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = $("cipher-custom-input").value.trim();
+      if (!text) return;
+      $("cipher-p1").classList.remove("active");
+      $("cipher-p2").classList.remove("active");
+      startCipher({ plain: text });
+    });
+    $("cipher-step").addEventListener("click", stepCipher);
+    $("cipher-reset").addEventListener("click", () => startCipher({ preset: state.cipherPreset }));
+    $("cipher-toggle-solution").addEventListener("click", () => {
+      state.showCipherSolution = !state.showCipherSolution;
+      if (state.cipher) renderCipher(state.cipher);
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { closeDrawer(); return; }
+      const active = document.activeElement;
+      const tag = active?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (e.key === "1") setBeat("hat");
+      else if (e.key === "2") setBeat("room");
+      else if (e.key === "3") setBeat("cipher");
+      else if (e.key === "j" || e.key === "J") {
+        $("json-drawer").classList.contains("open") ? closeDrawer() : openDrawer();
+      } else if (e.key === "c" || e.key === "C") {
+        $("toggle-cues").click();
+      } else if (e.key === "p" || e.key === "P") {
+        $("toggle-code").click();
+      } else if ((e.key === "Enter" || e.key === " ") && state.activeBeat === "cipher") {
+        if (tag === "BUTTON" && active?.id !== "cipher-step") return;
+        e.preventDefault();
+        stepCipher();
+      }
+    });
+
+    (async () => {
+      state.apiKey = sessionStorage.getItem("jev_api_key") || "";
+      state.info = await api("/api/info");
+      updateProviderUI();
+      if (!state.apiKey && state.info.provider === "mock") {
+        $("key-bar").classList.add("open");
+      }
+      $("room-client-email").innerHTML = `<div style="margin-bottom:4px;"><span class="badge badge-amber">Client email (Jill)</span></div>${esc(state.info.specs.grader.clientEmail)}`;
+      loadRoomSample("mixed");
+      renderTeachPanels();
+    })();
+  </script>
+</body>
+</html>
