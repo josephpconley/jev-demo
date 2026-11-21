@@ -12,7 +12,7 @@ import { WORDS } from "./words.ts";
 import { bar, c, footer, pct } from "./render.ts";
 
 // Spike on jev-1.14.0: no wrong word cleared 0.45, and SPICE reached 0.70 once
-// RACK was solved. 0.65 sits in that gap. See cipher-beat.plan.md.
+// RACK was solved. 0.65 sits in that gap.
 export const LOCK_AT = 0.65;
 export const LEAN_AT = 0.3;
 const ASK_PER_PASS = 3;
