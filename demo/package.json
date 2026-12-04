@@ -4,6 +4,7 @@
   "type": "module",
   "engines": { "node": ">=22.18" },
   "scripts": {
+    "start": "node web.ts",
     "web": "node web.ts",
     "present": "node present.ts",
     "hat": "node hat.ts",

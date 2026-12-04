@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: intro-to-jev-demo
+    runtime: node
+    plan: free
+    rootDir: demo
+    buildCommand: "true"
+    startCommand: node web.ts
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22.18.0"

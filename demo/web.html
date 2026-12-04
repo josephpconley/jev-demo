@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
   <title>Intro to Jev — Live Demo</title>
   <style>
     :root {
@@ -761,13 +762,42 @@
       gap: 10px;
       flex-wrap: wrap;
     }
-    .key-bar input[type="password"], .key-bar input[type="text"] {
+    .key-input-wrap {
+      position: relative;
       flex: 1;
       min-width: 240px;
+      display: flex;
+      align-items: center;
+    }
+    .key-bar input[type="password"], .key-bar input[type="text"] {
+      width: 100%;
       font-family: var(--mono);
       font-size: 14px;
-      padding: 9px 12px;
+      padding: 9px 64px 9px 12px;
+      border: 1.5px solid var(--rule);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--ink);
+      outline: none;
     }
+    .key-bar input[type="password"]:focus, .key-bar input[type="text"]:focus {
+      border-color: var(--violet);
+      box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.12);
+    }
+    .key-vis-btn {
+      position: absolute;
+      right: 8px;
+      appearance: none;
+      border: 1px solid var(--rule);
+      background: #f4f4f5;
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .key-vis-btn:hover { background: #e4e4e7; color: var(--ink); }
     .key-bar-note {
       width: 100%;
       font-size: 13px;
@@ -802,12 +832,30 @@
   </header>
 
   <div id="key-bar" class="key-bar">
-    <form id="key-form" class="key-bar-inner">
+    <form id="key-form" class="key-bar-inner" autocomplete="off">
       <strong style="font-size:14px; color:var(--violet); white-space:nowrap;">Jev API Key</strong>
-      <input id="key-input" type="password" placeholder="Paste your JEV_API_KEY to run live Jev (leave empty for offline MOCK)" autocomplete="off" />
+      <span id="key-status" class="badge badge-muted" style="white-space:nowrap;">Mock mode</span>
+      <div class="key-input-wrap">
+        <input
+          id="key-input"
+          name="jev-api-key"
+          type="password"
+          placeholder="Paste your JEV_API_KEY to run live Jev (leave empty for offline MOCK)"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck="false"
+          data-lpignore="true"
+          data-1p-ignore="true"
+        />
+        <button id="key-toggle-vis" type="button" class="key-vis-btn" aria-label="Show API key" title="Show or hide key">Show</button>
+      </div>
       <button type="submit" class="btn btn-primary" style="padding:8px 14px;">Use Key</button>
       <button id="key-clear" type="button" class="btn" style="padding:8px 14px;">Use Mock</button>
-      <div class="key-bar-note">Kept only in this browser tab's <code>sessionStorage</code> and sent to this local server via <code>X-Jev-Api-Key</code>. Never saved to disk.</div>
+      <div class="key-bar-note">
+        Masked by default, stored only in this browser tab's <code>sessionStorage</code>, and sent via the <code>X-Jev-Api-Key</code> header (never saved on the server).
+        You can also open this app with <code>?jev_api_key=YOUR_KEY</code> (or <code>?apiKey=</code> / <code>?key=</code>) — it is imported and immediately stripped from the address bar.
+      </div>
     </form>
   </div>
 
@@ -943,6 +991,9 @@
   <script>
     const state = {
       info: null,
+      apiKey: "",
+      apiKeySource: "",
+      lastAsk: null,
       activeBeat: "hat",
       roomData: null,
       roomSample: "mixed",
@@ -951,6 +1002,8 @@
       showCipherSolution: false,
       busy: false,
     };
+
+    const KEY_QUERY_PARAMS = ["jev_api_key", "api_key", "apikey", "key"];
 
     const SHORT = {
       empathy: "Empathy",
@@ -993,21 +1046,103 @@
       return data;
     }
 
+    function maskKey(key) {
+      if (!key) return "";
+      return key.length > 8 ? `••••${key.slice(-4)}` : "••••";
+    }
+
+    function extractApiKeyFromUrl() {
+      const url = new URL(window.location.href);
+      let found = "";
+      let dirty = false;
+
+      // 1. Check query string (?jev_api_key=..., ?JEV_API_KEY=..., ?apiKey=..., ?api_key=..., ?key=...)
+      const lowerMap = new Map();
+      const toDelete = [];
+      for (const [k, v] of url.searchParams.entries()) {
+        const lower = k.toLowerCase();
+        if (KEY_QUERY_PARAMS.includes(lower)) {
+          toDelete.push(k);
+          if (!lowerMap.has(lower) && v.trim()) lowerMap.set(lower, v.trim());
+        }
+      }
+      for (const name of KEY_QUERY_PARAMS) {
+        if (lowerMap.has(name)) {
+          found = lowerMap.get(name);
+          break;
+        }
+      }
+      if (toDelete.length) {
+        for (const k of toDelete) url.searchParams.delete(k);
+        dirty = true;
+      }
+
+      // 2. Fallback: hash fragment (#jev_api_key=...) so keys can also avoid server request URLs
+      if (!found && url.hash && url.hash.includes("=")) {
+        const hashParams = new URLSearchParams(url.hash.slice(1));
+        const hashLower = new Map();
+        const hashDelete = [];
+        for (const [k, v] of hashParams.entries()) {
+          const lower = k.toLowerCase();
+          if (KEY_QUERY_PARAMS.includes(lower)) {
+            hashDelete.push(k);
+            if (!hashLower.has(lower) && v.trim()) hashLower.set(lower, v.trim());
+          }
+        }
+        for (const name of KEY_QUERY_PARAMS) {
+          if (hashLower.has(name)) {
+            found = hashLower.get(name);
+            break;
+          }
+        }
+        if (hashDelete.length) {
+          for (const k of hashDelete) hashParams.delete(k);
+          const remaining = hashParams.toString();
+          url.hash = remaining ? `#${remaining}` : "";
+          dirty = true;
+        }
+      }
+
+      // Immediately remove the key from the address bar and browser history
+      if (dirty) {
+        const clean = url.pathname + (url.search ? url.search : "") + (url.hash ? url.hash : "");
+        window.history.replaceState(null, "", clean);
+      }
+
+      return found;
+    }
+
+    function setKeyVisibility(visible) {
+      const input = $("key-input");
+      const btn = $("key-toggle-vis");
+      input.type = visible ? "text" : "password";
+      btn.textContent = visible ? "Hide" : "Show";
+      btn.setAttribute("aria-label", visible ? "Hide API key" : "Show API key");
+    }
+
     function updateProviderUI() {
       const pill = $("provider-pill");
       const keyBtn = $("toggle-key");
+      const status = $("key-status");
       if (state.apiKey) {
         pill.textContent = "LIVE · KEY";
         pill.className = "provider-pill provider-live";
         keyBtn.classList.add("on");
+        const suffix = state.apiKeySource === "url" ? " · from URL" : "";
+        status.textContent = `Key active (${maskKey(state.apiKey)})${suffix}`;
+        status.className = "badge badge-green";
       } else if (state.info && state.info.provider !== "mock") {
         pill.textContent = state.info.provider;
         pill.className = "provider-pill provider-live";
         keyBtn.classList.remove("on");
+        status.textContent = `Server (${state.info.provider})`;
+        status.className = "badge badge-green";
       } else {
         pill.textContent = "MOCK";
         pill.className = "provider-pill provider-mock";
         keyBtn.classList.remove("on");
+        status.textContent = "Mock mode";
+        status.className = "badge badge-muted";
       }
     }
 
@@ -1015,6 +1150,7 @@
       const bar = $("key-bar");
       const open = force !== undefined ? force : !bar.classList.contains("open");
       bar.classList.toggle("open", open);
+      setKeyVisibility(false);
       if (open) {
         $("key-input").value = state.apiKey || "";
         $("key-input").focus();
@@ -1058,6 +1194,7 @@
       btn.innerHTML = `<span class="spinner"></span> Sorting…`;
       try {
         const res = await api("/api/hat", { sentence: clean });
+        if (res.ask) state.lastAsk = res.ask;
         renderHat(res);
       } catch (err) {
         showError("hat-error", err.message);
@@ -1189,6 +1326,7 @@
           ? { sample: matched, guard }
           : { reply, guard, label: "custom" };
         const g = await api("/api/grade", payload);
+        if (g.ask) state.lastAsk = g.ask;
         state.roomData = g;
         const heading = matched ? `Evaluated reply (samples/${matched}.txt)` : "Custom reply";
         $("room-result").style.display = "block";
@@ -1230,6 +1368,7 @@
       btn.innerHTML = `<span class="spinner"></span> Running pass ${state.cipher.passCount}…`;
       try {
         const data = await api("/api/cipher/step", { id: state.cipher.id });
+        if (data.lastAsk) state.lastAsk = data.lastAsk;
         state.cipher = data;
         renderCipher(data);
       } catch (err) {
@@ -1515,18 +1654,13 @@
     }
 
     /* ── JSON DRAWER ────────────────────────────────────────────────────── */
-    async function openDrawer() {
+    function openDrawer() {
       $("drawer-backdrop").classList.add("open");
       $("json-drawer").classList.add("open");
-      $("json-body").textContent = "Loading…";
-      try {
-        const { last } = await api("/api/last");
-        $("json-body").textContent = last
-          ? JSON.stringify({ provider: last.provider, ms: Math.round(last.ms), request: last.request, response: last.response }, null, 2)
-          : "No Jev call yet.";
-      } catch (err) {
-        $("json-body").textContent = err.message;
-      }
+      const last = state.lastAsk;
+      $("json-body").textContent = last
+        ? JSON.stringify({ provider: last.provider, ms: Math.round(last.ms), request: last.request, response: last.response }, null, 2)
+        : "No Jev call yet in this tab.";
     }
 
     function closeDrawer() {
@@ -1541,19 +1675,27 @@
 
     $("toggle-key").addEventListener("click", () => toggleKeyBar());
     $("provider-pill").addEventListener("click", () => toggleKeyBar());
+    $("key-toggle-vis").addEventListener("click", () => {
+      setKeyVisibility($("key-input").type === "password");
+      $("key-input").focus();
+    });
     $("key-form").addEventListener("submit", (e) => {
       e.preventDefault();
       const val = $("key-input").value.trim();
       state.apiKey = val;
+      state.apiKeySource = val ? "form" : "";
       if (val) sessionStorage.setItem("jev_api_key", val);
       else sessionStorage.removeItem("jev_api_key");
+      setKeyVisibility(false);
       updateProviderUI();
       toggleKeyBar(false);
     });
     $("key-clear").addEventListener("click", () => {
       state.apiKey = "";
+      state.apiKeySource = "";
       $("key-input").value = "";
       sessionStorage.removeItem("jev_api_key");
+      setKeyVisibility(false);
       updateProviderUI();
       toggleKeyBar(false);
     });
@@ -1622,7 +1764,11 @@
     });
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") { closeDrawer(); return; }
+      if (e.key === "Escape") {
+        if ($("json-drawer").classList.contains("open")) closeDrawer();
+        else if ($("key-bar").classList.contains("open")) toggleKeyBar(false);
+        return;
+      }
       const active = document.activeElement;
       const tag = active?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
@@ -1643,7 +1789,16 @@
     });
 
     (async () => {
-      state.apiKey = sessionStorage.getItem("jev_api_key") || "";
+      const urlKey = extractApiKeyFromUrl();
+      if (urlKey) {
+        state.apiKey = urlKey;
+        state.apiKeySource = "url";
+        sessionStorage.setItem("jev_api_key", urlKey);
+      } else {
+        const stored = sessionStorage.getItem("jev_api_key") || "";
+        state.apiKey = stored;
+        state.apiKeySource = stored ? "session" : "";
+      }
       state.info = await api("/api/info");
       updateProviderUI();
       if (!state.apiKey && state.info.provider === "mock") {

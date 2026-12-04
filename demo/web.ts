@@ -1,15 +1,17 @@
-// Local web presenter for the Intro to Jev talk. Zero dependencies.
+// Web presenter for the Intro to Jev talk. Zero dependencies.
 //
 //   node web.ts                  # http://127.0.0.1:3456
 //   PORT=4000 node web.ts        # custom port
+//   HOST=127.0.0.1 node web.ts   # bind localhost only
 //   JEV_PROVIDER=mock node web.ts
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { randomUUID } from "node:crypto";
-import { ask, provider, type AskResult } from "./jev.ts";
+import { createHash, randomUUID } from "node:crypto";
+import { ask, provider } from "./jev.ts";
 import { HATSTALL_MARGIN, QUESTIONS as HAT_QUESTIONS, sortSentence } from "./hat.ts";
 import { CLIENT_EMAIL, GUARD, REVIEW_BELOW, RUBRIC, SCENARIO, gradeFile, gradeReply, type GradeResult } from "./grader.ts";
 import {
@@ -25,17 +27,26 @@ import {
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HTML_PATH = resolve(HERE, "web.html");
-const HAT_IMAGE = resolve(HERE, "../deck/images/sorting-hat.png");
+const LOCAL_HAT_IMAGE = resolve(HERE, "images/sorting-hat.png");
+const HAT_IMAGE = existsSync(LOCAL_HAT_IMAGE) ? LOCAL_HAT_IMAGE : resolve(HERE, "../deck/images/sorting-hat.png");
 const PORT = Number(process.env.PORT ?? 3456);
-const HOST = "127.0.0.1";
+const HOST = process.env.HOST ?? "0.0.0.0";
 
 const SPICE = "I alphabetize my spice rack and I've never missed a deadline.";
 const HATSTALL =
   "I will stay with the dull parts until I understand them, and I do not care who gets the credit.";
 
 const ALLOWED_SAMPLES = new Set(["strong", "mixed", "weak", "injection"]);
+const KEY_QUERY_PARAMS = ["jev_api_key", "api_key", "apikey", "key"] as const;
+const MAX_GRADE_CACHE = 64;
+const MAX_CIPHER_SESSIONS = 200;
 
-let lastAsk: AskResult | null = null;
+const SECURITY_HEADERS = {
+  "Cache-Control": "no-store",
+  "Referrer-Policy": "no-referrer",
+  "X-Content-Type-Options": "nosniff",
+};
+
 const gradeCache = new Map<string, GradeResult>();
 const cipherSessions = new Map<string, SolveState>();
 
@@ -71,6 +82,7 @@ function serializeCipher(id: string, state: SolveState) {
     uniqueLetters,
     passCount: state.history.length,
     passMeta,
+    lastAsk: asks.length ? asks[asks.length - 1] : null,
     history: state.history.map((p) => ({
       index: p.index,
       kind: p.kind,
@@ -98,29 +110,51 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
 function sendJson(res: ServerResponse, status: number, data: unknown): void {
   const body = JSON.stringify(data);
   res.writeHead(status, {
+    ...SECURITY_HEADERS,
     "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store",
   });
   res.end(body);
 }
 
-function requestApiKey(req: IncomingMessage): string | undefined {
-  const raw = req.headers["x-jev-api-key"];
-  if (typeof raw !== "string") return undefined;
-  const trimmed = raw.trim();
-  return trimmed || undefined;
+function requestApiKey(req: IncomingMessage, url: URL): string | undefined {
+  const header = req.headers["x-jev-api-key"];
+  if (typeof header === "string" && header.trim()) {
+    return header.trim();
+  }
+  const lowerParams = new Map<string, string>();
+  for (const [k, v] of url.searchParams.entries()) {
+    const key = k.toLowerCase();
+    if (!lowerParams.has(key) && v.trim()) lowerParams.set(key, v.trim());
+  }
+  for (const name of KEY_QUERY_PARAMS) {
+    const val = lowerParams.get(name);
+    if (val) return val;
+  }
+  return undefined;
+}
+
+function cacheScope(apiKey: string | undefined): string {
+  if (!apiKey) return provider();
+  const digest = createHash("sha256").update(apiKey).digest("hex").slice(0, 16);
+  return `key:${digest}`;
 }
 
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const url = new URL(req.url ?? "/", `http://${HOST}:${PORT}`);
+  const hostHeader = req.headers.host ?? `127.0.0.1:${PORT}`;
+  const url = new URL(req.url ?? "/", `http://${hostHeader}`);
   const method = req.method ?? "GET";
-  const apiKey = requestApiKey(req);
+  const apiKey = requestApiKey(req, url);
+
+  if (method === "GET" && url.pathname === "/healthz") {
+    sendJson(res, 200, { ok: true });
+    return;
+  }
 
   if (method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
     const html = await readFile(HTML_PATH, "utf8");
     res.writeHead(200, {
+      ...SECURITY_HEADERS,
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-store",
     });
     res.end(html);
     return;
@@ -129,8 +163,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (method === "GET" && url.pathname === "/images/sorting-hat.png") {
     const png = await readFile(HAT_IMAGE);
     res.writeHead(200, {
+      ...SECURITY_HEADERS,
       "Content-Type": "image/png",
-      "Cache-Control": "no-store",
+      "Cache-Control": "public, max-age=86400",
     });
     res.end(png);
     return;
@@ -217,7 +252,8 @@ if (avg >= ${LOCK_AT}) lockLetters(word, topCandidate);
   }
 
   if (method === "GET" && url.pathname === "/api/last") {
-    sendJson(res, 200, { last: lastAsk });
+    // Per-tab last call is tracked client-side to avoid leaking calls across visitors.
+    sendJson(res, 200, { last: null });
     return;
   }
 
@@ -229,7 +265,6 @@ if (avg >= ${LOCK_AT}) lockLetters(word, topCandidate);
       return;
     }
     const result = await sortSentence(sentence, apiKey);
-    lastAsk = result.ask;
     sendJson(res, 200, result);
     return;
   }
@@ -244,7 +279,6 @@ if (avg >= ${LOCK_AT}) lockLetters(word, topCandidate);
       const label = typeof body.label === "string" && body.label.trim() ? body.label.trim() : "custom";
       const mockId = ALLOWED_SAMPLES.has(label) ? label : undefined;
       const result = await gradeReply(customReply, guard, label, mockId, apiKey);
-      lastAsk = result.ask;
       sendJson(res, 200, result);
       return;
     }
@@ -254,14 +288,16 @@ if (avg >= ${LOCK_AT}) lockLetters(word, topCandidate);
       sendJson(res, 400, { error: `Unknown sample: ${sample}` });
       return;
     }
-    const mode = apiKey ? "key" : provider();
-    const key = `${sample}:${guard}:${mode}`;
+    const key = `${sample}:${guard}:${cacheScope(apiKey)}`;
     let result = fresh ? undefined : gradeCache.get(key);
     if (!result) {
       result = await gradeFile(resolve(HERE, "samples", `${sample}.txt`), guard, apiKey);
+      if (gradeCache.size >= MAX_GRADE_CACHE) {
+        const oldest = gradeCache.keys().next().value;
+        if (oldest) gradeCache.delete(oldest);
+      }
       gradeCache.set(key, result);
     }
-    lastAsk = result.ask;
     sendJson(res, 200, result);
     return;
   }
@@ -274,7 +310,7 @@ if (avg >= ${LOCK_AT}) lockLetters(word, topCandidate);
     const id = randomUUID();
     const state = begin(plain);
     // Keep memory bounded across long sessions
-    if (cipherSessions.size > 32) {
+    if (cipherSessions.size >= MAX_CIPHER_SESSIONS) {
       const oldest = cipherSessions.keys().next().value;
       if (oldest) cipherSessions.delete(oldest);
     }
@@ -294,8 +330,6 @@ if (avg >= ${LOCK_AT}) lockLetters(word, topCandidate);
     const askFn = apiKey ? (s: Parameters<typeof ask>[0], q: Parameters<typeof ask>[1], m?: string) => ask(s, q, m, apiKey) : ask;
     const next = await step(current, askFn);
     cipherSessions.set(id, next);
-    const asks = next.history[next.history.length - 1]?.asks ?? [];
-    if (asks.length) lastAsk = asks[asks.length - 1];
     sendJson(res, 200, serializeCipher(id, next));
     return;
   }
@@ -316,8 +350,9 @@ const server = createServer((req, res) => {
 server.listen(PORT, HOST, () => {
   const p = provider();
   const note = p === "mock" ? "MOCK (enter a Jev API key in the browser UI, or set JEV_API_KEY)" : p;
-  console.log(`\n  Intro to Jev — local demo UI`);
-  console.log(`  http://${HOST}:${PORT}`);
+  const displayHost = HOST === "0.0.0.0" ? "127.0.0.1" : HOST;
+  console.log(`\n  Intro to Jev — web demo UI`);
+  console.log(`  http://${displayHost}:${PORT} (bound to ${HOST}:${PORT})`);
   console.log(`  provider: ${note}\n`);
 });
 

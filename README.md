@@ -11,18 +11,31 @@ demo/   web.ts + web.html (local web UI), present.ts (terminal menu), jev.ts (cl
 
 Needs Node 22.18+ (runs `.ts` directly, no install).
 
-### Local web UI (recommended for stage)
+### Web UI (recommended for stage & public hosting)
 
 ```bash
 cd demo
 node web.ts
 ```
 
-Open `http://127.0.0.1:3456`. Paste your `JEV_API_KEY` into the **API Key** bar at the top to run live against TypeSafe's Jev API (kept only in `sessionStorage` for your browser tab), or click **Use Mock** to run offline. You can also export `JEV_API_KEY=...` in your shell before starting the server.
+Open `http://127.0.0.1:3456`. You can supply your `JEV_API_KEY` in any of three ways (or click **Use Mock** to run offline):
+- **Secure input form:** paste your key into the masked **API Key** bar at the top (kept only in `sessionStorage` for the current browser tab, sent via the `X-Jev-Api-Key` header, never saved on the server).
+- **URL query parameter:** open `https://<your-host>/?jev_api_key=YOUR_KEY` (also accepts `?JEV_API_KEY=`, `?apiKey=`, `?api_key=`, `?key=`, or `#jev_api_key=`). The app captures the key into `sessionStorage` and immediately strips it from the browser address bar.
+- **Environment variable:** export `JEV_API_KEY=...` before starting the server.
 
 Covers all three demo apps (Sorting Hat, Grader, Cryptogram) in a single page matching the deck theme:
 - Keys `1`–`3` switch tabs, `p` toggles Jev code & prompts, `c` toggles speaker cues, `j` opens the last Jev call's JSON, and `Enter` / `Space` steps the Cryptogram pass by pass.
-- Set `PORT=4000` to change the port, or `JEV_PROVIDER=mock` to run offline.
+- Set `PORT=4000` to change the port, `HOST=127.0.0.1` to bind localhost only, or `JEV_PROVIDER=mock` to run offline.
+
+### Host publicly for free (Render)
+
+This repo includes a [`render.yaml`](render.yaml) Blueprint configured for Render's **free tier** (no credit card required, runs `node web.ts` on Node 22.18+ with zero dependencies):
+
+1. Push this repo to GitHub (public or private).
+2. In [Render](https://render.com), click **New → Blueprint**, connect the repo, and apply `render.yaml`.
+3. Do **not** set `JEV_API_KEY` on the Render service if you want each visitor to bring their own key (via the masked input form or `?jev_api_key=...`) and fall back to **MOCK** mode by default.
+
+*Note:* Render's free web service spins down after 15 minutes of inactivity (~30–60s cold start on the first visit), so open the URL a minute before going on stage.
 
 ### Terminal presenter
 
