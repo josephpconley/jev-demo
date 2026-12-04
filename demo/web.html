@@ -940,10 +940,16 @@
       </div>
 
       <div id="cipher-custom-box" class="card" style="display:none; margin-bottom: 16px;">
+        <div class="row" style="margin-bottom: 10px;">
+          <span class="muted" style="font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;">Input type:</span>
+          <button type="button" class="btn btn-pill active" data-cipher-mode="plain">Plaintext (encrypt &amp; solve)</button>
+          <button type="button" class="btn btn-pill" data-cipher-mode="cipher">Ciphertext (already encrypted)</button>
+        </div>
         <form id="cipher-custom-form" class="row">
-          <input id="cipher-custom-input" type="text" placeholder="Enter an uppercase English sentence..." style="flex:1;" />
-          <button type="submit" class="btn btn-primary">Load sentence</button>
+          <input id="cipher-custom-input" type="text" placeholder="Enter an English sentence to encrypt and solve..." style="flex:1;" autocomplete="off" />
+          <button type="submit" class="btn btn-primary" id="cipher-custom-submit">Encrypt &amp; load</button>
         </form>
+        <div id="cipher-custom-hint" class="muted" style="font-size: 13px; margin-top: 8px;">We encrypt your sentence with a fixed substitution key, then solve it step by step.</div>
       </div>
 
       <div id="cipher-solution" class="card card-violet" style="display:none; margin-bottom: 14px; padding: 14px 20px;">
@@ -999,6 +1005,8 @@
       roomSample: "mixed",
       cipher: null,
       cipherPreset: 1,
+      cipherSource: { preset: 1 },
+      cipherCustomMode: "plain",
       showCipherSolution: false,
       busy: false,
     };
@@ -1343,12 +1351,34 @@
     }
 
     /* ── BEAT 3: CRYPTOGRAM ─────────────────────────────────────────────── */
+    function setCipherCustomMode(mode) {
+      state.cipherCustomMode = mode === "cipher" ? "cipher" : "plain";
+      document.querySelectorAll("[data-cipher-mode]").forEach((b) =>
+        b.classList.toggle("active", b.dataset.cipherMode === state.cipherCustomMode)
+      );
+      if (state.cipherCustomMode === "cipher") {
+        $("cipher-custom-input").placeholder = "Paste an already-encrypted substitution cryptogram (A–Z)...";
+        $("cipher-custom-submit").textContent = "Load ciphertext";
+        $("cipher-custom-hint").textContent = "Solves your ciphertext directly without re-encrypting (simple 1-to-1 letter substitution).";
+      } else {
+        $("cipher-custom-input").placeholder = "Enter an English sentence to encrypt and solve...";
+        $("cipher-custom-submit").textContent = "Encrypt & load";
+        $("cipher-custom-hint").textContent = "We encrypt your sentence with a fixed substitution key, then solve it step by step.";
+      }
+    }
+
     async function startCipher(opts) {
       showError("cipher-error", "");
+      state.cipherSource = opts;
       if (opts.preset) {
         state.cipherPreset = opts.preset;
         $("cipher-p1").classList.toggle("active", opts.preset === 1);
         $("cipher-p2").classList.toggle("active", opts.preset === 2);
+        $("cipher-custom-toggle").classList.remove("active");
+      } else {
+        $("cipher-p1").classList.remove("active");
+        $("cipher-p2").classList.remove("active");
+        $("cipher-custom-toggle").classList.add("active");
       }
       try {
         const data = await api("/api/cipher/start", opts);
@@ -1412,15 +1442,18 @@
         return `<div class="cipher-word">${tiles}</div>`;
       }).join("");
 
-      // 1b. Plaintext banner
-      const fallbackPlain = state.cipherPreset === 2
-        ? "OUR OFFICE PLANTS SURVIVED THE LONG WEEKEND AGAIN."
-        : "THE ENGINEER STOPPED A BAD PUSH RIGHT BEFORE LUNCH.";
-      $("cipher-solution-text").textContent = c.plain || fallbackPlain;
-      $("cipher-solution").style.display = state.showCipherSolution ? "block" : "none";
+      // 1b. Plaintext banner (only when plaintext is known, i.e., presets or custom plaintext)
+      const hasPlain = Boolean(c.plain);
       const solBtn = $("cipher-toggle-solution");
-      solBtn.textContent = state.showCipherSolution ? "Hide plaintext" : "Show plaintext";
-      solBtn.classList.toggle("active", state.showCipherSolution);
+      solBtn.style.display = hasPlain ? "" : "none";
+      if (hasPlain) {
+        $("cipher-solution-text").textContent = c.plain;
+        $("cipher-solution").style.display = state.showCipherSolution ? "block" : "none";
+        solBtn.textContent = state.showCipherSolution ? "Hide plaintext" : "Show plaintext";
+        solBtn.classList.toggle("active", state.showCipherSolution);
+      } else {
+        $("cipher-solution").style.display = "none";
+      }
 
       // 2. Progress counter
       const trail = c.counts.length ? `0 → ${c.counts.join(" → ")}` : "0";
@@ -1748,16 +1781,21 @@
       box.style.display = box.style.display === "none" ? "block" : "none";
       if (box.style.display === "block") $("cipher-custom-input").focus();
     });
+    document.querySelectorAll("[data-cipher-mode]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        setCipherCustomMode(btn.dataset.cipherMode);
+        $("cipher-custom-input").focus();
+      })
+    );
     $("cipher-custom-form").addEventListener("submit", (e) => {
       e.preventDefault();
       const text = $("cipher-custom-input").value.trim();
       if (!text) return;
-      $("cipher-p1").classList.remove("active");
-      $("cipher-p2").classList.remove("active");
-      startCipher({ plain: text });
+      const payload = state.cipherCustomMode === "cipher" ? { cipher: text } : { plain: text };
+      startCipher(payload);
     });
     $("cipher-step").addEventListener("click", stepCipher);
-    $("cipher-reset").addEventListener("click", () => startCipher({ preset: state.cipherPreset }));
+    $("cipher-reset").addEventListener("click", () => startCipher(state.cipherSource || { preset: state.cipherPreset }));
     $("cipher-toggle-solution").addEventListener("click", () => {
       state.showCipherSolution = !state.showCipherSolution;
       if (state.cipher) renderCipher(state.cipher);

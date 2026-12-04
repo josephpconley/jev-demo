@@ -16,6 +16,7 @@ import { HATSTALL_MARGIN, QUESTIONS as HAT_QUESTIONS, sortSentence } from "./hat
 import { CLIENT_EMAIL, GUARD, REVIEW_BELOW, RUBRIC, SCENARIO, gradeFile, gradeReply, type GradeResult } from "./grader.ts";
 import {
   begin,
+  beginCipher,
   checkKey,
   DEMO_PLAIN,
   LEAN_AT,
@@ -304,11 +305,19 @@ if (avg >= ${LOCK_AT}) lockLetters(word, topCandidate);
 
   if (method === "POST" && url.pathname === "/api/cipher/start") {
     const body = await readJson(req);
-    const custom = typeof body.plain === "string" ? body.plain.trim() : "";
+    const customCipher = typeof body.cipher === "string" ? body.cipher.trim() : "";
+    const customPlain = typeof body.plain === "string" ? body.plain.trim() : "";
     const preset = body.preset === 2 ? 2 : 1;
-    const plain = custom || (preset === 2 ? STALL_PLAIN : DEMO_PLAIN);
+
+    if ((customCipher && !/[a-zA-Z]/.test(customCipher)) || (customPlain && !/[a-zA-Z]/.test(customPlain))) {
+      sendJson(res, 400, { error: "Please enter text containing letters A–Z." });
+      return;
+    }
+
     const id = randomUUID();
-    const state = begin(plain);
+    const state = customCipher
+      ? beginCipher(customCipher)
+      : begin(customPlain || (preset === 2 ? STALL_PLAIN : DEMO_PLAIN));
     // Keep memory bounded across long sessions
     if (cipherSessions.size >= MAX_CIPHER_SESSIONS) {
       const oldest = cipherSessions.keys().next().value;

@@ -424,8 +424,16 @@ function absorbLeans(leans: Map<string, Lean>, asked: Asked[], mapping: Mapping)
   return next;
 }
 
+function normalizeInput(text: string): string {
+  return text
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toUpperCase();
+}
+
 export function begin(plain: string): SolveState {
-  const up = plain.toUpperCase();
+  const up = normalizeInput(plain);
   return {
     plain: up,
     cipher: encrypt(up),
@@ -437,9 +445,22 @@ export function begin(plain: string): SolveState {
   };
 }
 
+export function beginCipher(cipherText: string): SolveState {
+  const up = normalizeInput(cipherText);
+  return {
+    plain: "",
+    cipher: up,
+    mapping: new Map(),
+    history: [],
+    leans: new Map(),
+    outcome: "running",
+    wrong: [],
+  };
+}
+
 export async function step(state: SolveState, askFn: AskFn = ask, check = false): Promise<SolveState> {
   if (state.outcome !== "running") return state;
-  const truth = check ? truthMapping(state.plain, state.cipher) : undefined;
+  const truth = check && state.plain ? truthMapping(state.plain, state.cipher) : undefined;
   const index = state.history.length;
 
   if (index === 0) {
