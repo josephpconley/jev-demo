@@ -1,5 +1,8 @@
 # Intro to Jev
 
+> **Blog post:** [Decisions Decisions! Why Choose Jev](https://jpc2.org/2026/12/04/meet-jev.html) — Introduces TypeSafe's Jev ("System One") model, which returns calibrated decisions and probabilities instead of generated text for order-of-magnitude latency and cost gains.  
+> Highlights creative uses like solving single-substitution cryptograms in seconds, with links to the [live demo](https://intro-to-jev-demo.onrender.com/) and full slide deck.
+
 A 24-slide talk. It opens on what a decision model is and how that differs from an LLM, then two live demos: a Sorting Hat (fun, shows probabilities and "hatstall" escalation) and the Accident Guys written-response grader (the Phase 2 rubric from `accidentguys/tag-candidate-assessment/docs/grading-spec.md`). The room scores a sample reply on the slide just before that grader, not at the start. Near the end, one slide explains the cryptogram (code proposes words, Jev locks a letter only when it is sure) and one maps where the decision-model category went after the October roster.
 
 ```
